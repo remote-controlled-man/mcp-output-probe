@@ -1,0 +1,28 @@
+{
+  "input": [
+    {
+      "type": "function_call",
+      "call_id": "call_mcp_output_probe",
+      "name": "fixtureprobe_read_probe",
+      "arguments": "{}"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_mcp_output_probe",
+      "output": [
+        {
+          "type": "input_text",
+          "text": "mcp-output-probe-text"
+        },
+        {
+          "type": "input_image",
+          "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+        },
+        {
+          "type": "input_text",
+          "text": "{\"width\": 1, \"height\": 1, \"marker\": \"mcp-output-probe-json\"}"
+        }
+      ]
+    }
+  ]
+}

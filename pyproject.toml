@@ -1,0 +1,27 @@
+[build-system]
+requires = ["uv_build>=0.12,<0.13"]
+build-backend = "uv_build"
+
+[project]
+name = "mcp-output-probe"
+version = "0.1.0"
+description = "Check which parts of an MCP tool result reach a model request"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["mcp", "tool-calling", "compatibility", "testing"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Software Development :: Testing",
+]
+
+[project.scripts]
+mcp-output-probe = "mcp_output_probe.cli:main"
+
+[tool.uv.build-backend]
+module-root = ""
+source-include = ["CONTRIBUTING.md", "examples/**", "mcp_output_probe.py", "tests/**"]

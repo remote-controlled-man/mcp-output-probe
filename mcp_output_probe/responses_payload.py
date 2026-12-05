@@ -1,11 +1,7 @@
 """Inspect tool outputs in captured Responses requests."""
 
-import argparse
-import base64
 import json
-from pathlib import Path
 import re
-import sys
 from urllib.parse import urlsplit
 
 
@@ -122,42 +118,3 @@ def inspect_document(document, source, *, call_id=None, **expectations):
     if not rows:
         rows.append({"source": source, "status": "inconclusive", "reason": "no matching tool output"})
     return rows
-
-
-def inspect_cli(argv, fixture):
-    parser = argparse.ArgumentParser(prog="mcp_output_probe.py inspect", description=__doc__)
-    parser.add_argument("files", metavar="REQUEST", nargs="+", help="JSON file or - for standard input")
-    parser.add_argument("--call-id", help="Only inspect this Responses tool call ID")
-    images = parser.add_mutually_exclusive_group()
-    images.add_argument("--fixture", action="store_true", help="Use the probe's built-in PNG and markers")
-    images.add_argument("--png", type=Path, help="Compare inline image bytes against this PNG")
-    parser.add_argument("--text-marker", help="Check that the tool output contains this text")
-    parser.add_argument("--json-marker", help="Check for this marker from the structured result")
-    args = parser.parse_args(argv)
-
-    expectations = {"text_marker": args.text_marker, "json_marker": args.json_marker}
-    if args.fixture:
-        expectations = {key: value if value is not None else fixture[key]
-                        for key, value in expectations.items()}
-        expectations["png_url"] = fixture["png_url"]
-        args.call_id = args.call_id or fixture["call_id"]
-    if args.png:
-        try:
-            data = args.png.read_bytes()
-            if not data.startswith(PNG_SIGNATURE):
-                raise ValueError("expected a PNG file")
-        except (OSError, ValueError) as error:
-            parser.error(f"{args.png}: {error}")
-        expectations["png_url"] = "data:image/png;base64," + base64.b64encode(data).decode("ascii")
-
-    observed_all = True
-    for source in args.files:
-        try:
-            raw = sys.stdin.read() if source == "-" else Path(source).read_text(encoding="utf-8")
-            rows = inspect_document(json.loads(raw), source, call_id=args.call_id, **expectations)
-        except (OSError, ValueError) as error:
-            rows = [{"source": source, "status": "error", "reason": str(error)}]
-        for row in rows:
-            print(json.dumps(row, ensure_ascii=False))
-            observed_all = observed_all and row["status"] == "observed"
-    return 0 if observed_all else 2
