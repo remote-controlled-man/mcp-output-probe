@@ -11,7 +11,7 @@ import shutil
 import sys
 
 from .fixture import CALL_ID, EXPECTATIONS, serve_fixture
-from .live import Provider, run_client, self_test
+from .live import Provider, client_version, run_client, self_test
 from .responses_payload import PNG_SIGNATURE, inspect_document
 
 
@@ -45,27 +45,69 @@ def inspect_files(args):
     return 0 if observed_all else 2
 
 
-def probe_clients(args):
+def listener_blocker():
     try:
         with http.server.HTTPServer(("127.0.0.1", 0), Provider):
             pass
     except OSError as error:
         if error.errno not in (errno.EPERM, errno.EACCES):
             raise
-        print("Blocked: this runtime cannot start a local test endpoint on 127.0.0.1.", file=sys.stderr)
-        return 2
+        return "this runtime cannot start a local test endpoint on 127.0.0.1"
+    return None
 
-    if args.capture_dir is not None:
-        args.capture_dir.mkdir(parents=True, exist_ok=True)
-    clients = ("codex", "opencode") if args.client == "both" else (args.client,)
-    observed_all = True
+
+def trial_reports(selected, cases, capture_dir):
+    clients = ("codex", "opencode") if selected == "both" else (selected,)
+    binaries = {client: shutil.which(client) for client in clients}
+    blocker = listener_blocker() if any(binaries.values()) else None
+    if blocker is None and capture_dir is not None and any(binaries.values()):
+        capture_dir.mkdir(parents=True, exist_ok=True)
     for client in clients:
-        binary = shutil.which(client)
-        if binary is None:
-            report = {"client": client, "status": "blocked", "reason": "executable not installed"}
-        else:
-            report = run_client(client, binary, args.case, args.capture_dir)
-        print(json.dumps(report))
+        binary = binaries[client]
+        if binary is None or blocker is not None:
+            reason = "executable not installed" if binary is None else blocker
+            for case in cases:
+                yield {"client": client, "fixture_case": case, "status": "blocked", "reason": reason}
+            continue
+        version = client_version(binary)
+        for case in cases:
+            report = run_client(client, binary, case, capture_dir)
+            report["client_version"] = version
+            yield report
+
+
+def print_comparison(reports):
+    rows = [["Client", "Case", "Status", "Text", "PNG", "JSON marker"]]
+    for report in reports:
+        rows.append([report["client"], report["fixture_case"], report["status"], "-", "-", "-"])
+        result = report.get("result")
+        if result is not None:
+            rows[-1][3:] = ["yes" if result["text"] else "no", result["image"],
+                            "yes" if result["json_marker_visible"] else "no"]
+    widths = [max(map(len, column)) for column in zip(*rows)]
+    for row in rows:
+        print("  ".join(cell.ljust(width) for cell, width in zip(row, widths)).rstrip())
+    versions = {report["client"]: report["client_version"] for report in reports if report.get("client_version")}
+    for client, version in versions.items():
+        print(f"{client}: {version}")
+    for report in reports:
+        detail = report.get("request_file") or report.get("reason")
+        if detail:
+            print(f"{report['client']} / {report['fixture_case']}: {detail}")
+
+
+def probe_clients(args):
+    comparing = args.command == "compare"
+    cases = ("mixed", "without-json", "mirror-json") if comparing else (args.case,)
+    reports = trial_reports(args.client, cases, args.capture_dir)
+    if comparing and args.format == "table":
+        rows = list(reports)
+        print_comparison(rows)
+        return 0 if all(report["status"] == "observed" for report in rows) else 2
+
+    observed_all = True
+    for report in reports:
+        print(json.dumps(report), flush=True)
         observed_all = observed_all and report["status"] == "observed"
     return 0 if observed_all else 2
 
@@ -97,6 +139,12 @@ def argument_parser():
     probe.add_argument("--capture-dir", type=Path, help="Save matched request JSON to this directory")
     probe.set_defaults(case="mixed")
 
+    compare = commands.add_parser("compare", help="Run all three fixture cases and report the comparison")
+    compare.add_argument("--client", choices=("both", "codex", "opencode"), default="both")
+    compare.add_argument("--capture-dir", type=Path, default=Path("captures"),
+                         help="Save matched request JSON to this directory (default: captures)")
+    compare.add_argument("--format", choices=("table", "jsonl"), default="table")
+
     commands.add_parser("self-test", help="Run the socket-free smoke checks")
     return parser
 
@@ -120,7 +168,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.command == "inspect":
         return inspect_files(args)
-    if args.command == "probe":
+    if args.command in ("probe", "compare"):
         return probe_clients(args)
     if args.command == "self-test":
         self_test()

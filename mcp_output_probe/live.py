@@ -18,6 +18,7 @@ from .responses_payload import function_outputs, inspect_output
 
 MODEL = "gpt-5.5"
 PROMPT = "Use the fixtureprobe MCP tool to return its test image, then say OK."
+FIXTURE_RECEIPT = "fixture-called"
 
 
 def inspect_request(body):
@@ -139,7 +140,8 @@ def child_launch(client, binary, root, base_url, case):
     allowed = ("PATH", "HOME", "LOGNAME", "USER", "TMPDIR", "TERM", "LANG", "LC_ALL",
                "CODEX_SANDBOX_NETWORK_DISABLED")
     env = {key: os.environ[key] for key in allowed if key in os.environ}
-    fixture = [sys.executable, "-I", str(Path(__file__).with_name("fixture.py").resolve()), case]
+    fixture = [sys.executable, "-I", str(Path(__file__).with_name("fixture.py").resolve()), case,
+               str(root / FIXTURE_RECEIPT)]
     env["NO_PROXY"] = "127.0.0.1"
     if client == "codex":
         settings = {
@@ -174,6 +176,28 @@ def child_launch(client, binary, root, base_url, case):
     return [binary, "run", "--standalone", "--model", f"openai/{MODEL}", PROMPT], env
 
 
+def missing_observation(requests, tool_offered, fixture_called, captured):
+    if not requests:
+        return "no request reached the mock endpoint"
+    if not tool_offered:
+        return "the mock did not ask for the fixture tool"
+    if not fixture_called:
+        return "the fixture tool was not invoked"
+    if not captured:
+        return "the fixture ran but no matching tool result reached the mock endpoint"
+    return None
+
+
+def client_version(binary):
+    try:
+        result = subprocess.run([binary, "--version"], check=True, capture_output=True,
+                                text=True, stdin=subprocess.DEVNULL, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    lines = result.stdout.strip().splitlines()
+    return lines[0] if lines else None
+
+
 def run_client(client, binary, case, capture_dir):
     with http.server.HTTPServer(("127.0.0.1", 0), Provider) as mock, tempfile.TemporaryDirectory() as directory:
         mock.client, mock.requests, mock.tool_offered, mock.verdict = client, 0, False, None
@@ -200,10 +224,14 @@ def run_client(client, binary, case, capture_dir):
         finally:
             mock.shutdown()
             thread.join()
+        fixture_called = (root / FIXTURE_RECEIPT).exists()
+        reason = missing_observation(mock.requests, mock.tool_offered, fixture_called, mock.verdict is not None)
         verdict = {"client": client, "fixture_case": case, "client_exit": status, "local_requests": mock.requests,
-                   "scripted_tool_call": mock.tool_offered, "result": mock.verdict}
-        if mock.verdict is None:
+                   "scripted_tool_call": mock.tool_offered, "fixture_called": fixture_called,
+                   "result": mock.verdict if reason is None else None}
+        if reason:
             verdict["status"] = "inconclusive"
+            verdict["reason"] = reason
             verdict["client_log_tail"] = (root / "client.log").read_text(errors="replace")[-1200:]
         else:
             verdict["status"] = "observed"

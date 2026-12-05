@@ -2,6 +2,7 @@
 
 import base64
 import json
+from pathlib import Path
 import struct
 import sys
 import zlib
@@ -27,7 +28,7 @@ DATA_URL = f"data:image/png;base64,{B64}"
 EXPECTATIONS = {"png_url": DATA_URL, "text_marker": MARKER, "json_marker": STRUCTURED["marker"]}
 
 
-def serve_fixture(case):
+def serve_fixture(case, call_receipt=None):
     result = {
         "content": [{"type": "text", "text": MARKER},
                     {"type": "image", "mimeType": "image/png", "data": B64}],
@@ -57,6 +58,11 @@ def serve_fixture(case):
             reply["result"] = {"tools": [tool]}
         elif method == "tools/call" and request["params"]["name"] == TOOL:
             reply["result"] = result
+            if call_receipt is not None:
+                try:
+                    call_receipt.touch()
+                except OSError as error:
+                    print(f"Could not record fixture invocation: {error.strerror}", file=sys.stderr)
         elif method == "ping":
             reply["result"] = {}
         else:
@@ -65,4 +71,4 @@ def serve_fixture(case):
 
 
 if __name__ == "__main__":
-    serve_fixture(sys.argv[1])
+    serve_fixture(sys.argv[1], Path(sys.argv[2]) if len(sys.argv) > 2 else None)

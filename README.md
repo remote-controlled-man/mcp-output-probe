@@ -48,25 +48,29 @@ scripted endpoint on `127.0.0.1`. It uses temporary client workspaces and
 requires no real model or API key.
 
 ```sh
-mcp-output-probe probe --capture-dir captures
-mcp-output-probe probe --without-json --capture-dir captures
-mcp-output-probe probe --mirror-json --capture-dir captures
+mcp-output-probe compare
 mcp-output-probe inspect --fixture captures/*.json
 ```
 
-| Fixture case | MCP tool returns |
-| --- | --- |
-| Default | Text, PNG, and `structuredContent` |
-| `--without-json` | The same text and PNG |
-| `--mirror-json` | The default result plus a text copy of the JSON |
+`compare` runs three cases against each selected client. It prints a table,
+reports client versions when available, and saves matched requests under
+`captures/`. Use `--format jsonl` for machine-readable results.
 
-Run a single client with `--client codex` or `--client opencode`. The launchers
-exercise direct MCP calls. **Offline inspection is tested. Live capture with
-both released clients is still experimental.**
+| Case | MCP tool returns |
+| --- | --- |
+| `mixed` | Text, PNG, and `structuredContent` |
+| `without-json` | The same text and PNG |
+| `mirror-json` | The mixed result plus a text copy of the JSON |
+
+Limit the comparison with `--client codex` or `--client opencode`. For a
+single case, use `probe` with `--without-json` or `--mirror-json`. The
+launchers exercise direct MCP calls. **Offline inspection is tested. Live
+capture with both released clients is still experimental.**
 
 The exit status is `0` when all requested inputs produced an observation,
 including observations where content was lost. Status `2` indicates an error,
-a blocked run, or a missing observation.
+a blocked run, or a missing observation. A live observation requires both a
+recorded call to the fixture and a matching result in a request to the mock.
 
 ## Development
 
