@@ -5,6 +5,7 @@ import base64
 import errno
 import http.server
 from importlib import metadata
+from itertools import product
 import json
 from pathlib import Path
 import shutil
@@ -13,6 +14,9 @@ import sys
 from .fixture import CALL_ID, EXPECTATIONS, serve_fixture
 from .live import Provider, client_version, run_client, self_test
 from .responses_payload import PNG_SIGNATURE, inspect_document
+
+
+CASE_FLAGS = {f"--{name}": name for name in ("without-json", "mirror-json", "text-json")}
 
 
 def inspect_files(args):
@@ -56,7 +60,7 @@ def listener_blocker():
     return None
 
 
-def trial_reports(selected, cases, capture_dir):
+def trial_reports(selected, cases, capture_dir, opencode_mode):
     clients = ("codex", "opencode") if selected == "both" else (selected,)
     binaries = {client: shutil.which(client) for client in clients}
     blocker = listener_blocker() if any(binaries.values()) else None
@@ -64,25 +68,26 @@ def trial_reports(selected, cases, capture_dir):
         capture_dir.mkdir(parents=True, exist_ok=True)
     for client in clients:
         binary = binaries[client]
-        if binary is None or blocker is not None:
-            reason = "executable not installed" if binary is None else blocker
-            for case in cases:
-                yield {"client": client, "fixture_case": case, "status": "blocked", "reason": reason}
-            continue
-        version = client_version(binary)
-        for case in cases:
-            report = run_client(client, binary, case, capture_dir)
-            report["client_version"] = version
-            yield report
+        reason = "executable not installed" if binary is None else blocker
+        version = None if reason else client_version(binary)
+        selected_mode = opencode_mode if client == "opencode" else "direct"
+        modes = ("direct", "code") if selected_mode == "both" else (selected_mode,)
+        for mode, case in product(modes, cases):
+            if reason:
+                report = {"client": client, "fixture_case": case, "status": "blocked", "reason": reason}
+            else:
+                report = run_client(client, binary, case, capture_dir, mode=mode)
+                report["client_version"] = version
+            yield {**report, "mode": mode}
 
 
 def print_comparison(reports):
-    rows = [["Client", "Case", "Status", "Text", "PNG", "JSON marker"]]
+    rows = [["Client", "Mode", "Case", "Status", "Text", "PNG", "JSON marker"]]
     for report in reports:
-        rows.append([report["client"], report["fixture_case"], report["status"], "-", "-", "-"])
+        rows.append([report["client"], report["mode"], report["fixture_case"], report["status"], "-", "-", "-"])
         result = report.get("result")
         if result is not None:
-            rows[-1][3:] = ["yes" if result["text"] else "no", result["image"],
+            rows[-1][4:] = ["yes" if result["text"] else "no", result["image"],
                             "yes" if result["json_marker_visible"] else "no"]
     widths = [max(map(len, column)) for column in zip(*rows)]
     for row in rows:
@@ -93,13 +98,13 @@ def print_comparison(reports):
     for report in reports:
         detail = report.get("request_file") or report.get("reason")
         if detail:
-            print(f"{report['client']} / {report['fixture_case']}: {detail}")
+            print(f"{report['client']} / {report['mode']} / {report['fixture_case']}: {detail}")
 
 
 def probe_clients(args):
     comparing = args.command == "compare"
-    cases = ("mixed", "without-json", "mirror-json") if comparing else (args.case,)
-    reports = trial_reports(args.client, cases, args.capture_dir)
+    cases = ("mixed", *CASE_FLAGS.values()) if comparing else (args.case,)
+    reports = trial_reports(args.client, cases, args.capture_dir, args.opencode_mode)
     if comparing and args.format == "table":
         rows = list(reports)
         print_comparison(rows)
@@ -134,16 +139,19 @@ def argument_parser():
     probe = commands.add_parser("probe", help="Run Codex and OpenCode V2 against a local mock")
     probe.add_argument("--client", choices=("both", "codex", "opencode"), default="both")
     cases = probe.add_mutually_exclusive_group()
-    cases.add_argument("--mirror-json", action="store_const", dest="case", const="mirror-json")
-    cases.add_argument("--without-json", action="store_const", dest="case", const="without-json")
+    for flag, case in CASE_FLAGS.items():
+        cases.add_argument(flag, action="store_const", dest="case", const=case)
     probe.add_argument("--capture-dir", type=Path, help="Save matched request JSON to this directory")
     probe.set_defaults(case="mixed")
 
-    compare = commands.add_parser("compare", help="Run all three fixture cases and report the comparison")
+    compare = commands.add_parser("compare", help="Run all fixture cases and report the comparison")
     compare.add_argument("--client", choices=("both", "codex", "opencode"), default="both")
     compare.add_argument("--capture-dir", type=Path, default=Path("captures"),
                          help="Save matched request JSON to this directory (default: captures)")
     compare.add_argument("--format", choices=("table", "jsonl"), default="table")
+    for command in (probe, compare):
+        command.add_argument("--opencode-mode", choices=("direct", "code", "both"), default="direct",
+                             help="OpenCode route. 'code' uses the client's default Code Mode via execute")
 
     commands.add_parser("self-test", help="Run the socket-free smoke checks")
     return parser
@@ -156,12 +164,12 @@ def main(argv=None):
         argv = ["self-test"]
     elif argv and argv[0] == "--fixture":
         case = argv[1:] or ["--mixed"]
-        if case not in (["--mixed"], ["--mirror-json"], ["--without-json"]):
+        if len(case) != 1 or case[0] not in ("--mixed", *CASE_FLAGS):
             print("Invalid fixture case", file=sys.stderr)
             return 2
         serve_fixture(case[0][2:])
         return 0
-    elif argv and argv[0].split("=", 1)[0] in ("--client", "--mirror-json", "--without-json", "--capture-dir"):
+    elif argv and argv[0].split("=", 1)[0] in ("--client", "--capture-dir", *CASE_FLAGS):
         argv = ["probe", *argv]
 
     parser = argument_parser()
@@ -169,6 +177,8 @@ def main(argv=None):
     if args.command == "inspect":
         return inspect_files(args)
     if args.command in ("probe", "compare"):
+        if args.client == "codex" and args.opencode_mode != "direct":
+            parser.error("--opencode-mode requires OpenCode")
         return probe_clients(args)
     if args.command == "self-test":
         self_test()

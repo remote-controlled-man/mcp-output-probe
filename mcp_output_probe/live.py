@@ -13,16 +13,17 @@ import tempfile
 import threading
 
 from .fixture import CALL_ID, DATA_URL, EXPECTATIONS, MARKER, SERVER, STRUCTURED, TOOL
-from .responses_payload import function_outputs, inspect_output
+from .responses_payload import inspect_output, tool_outputs
 
 
 MODEL = "gpt-5.5"
 PROMPT = "Use the fixtureprobe MCP tool to return its test image, then say OK."
 FIXTURE_RECEIPT = "fixture-called"
+CODE_INPUT = f"return await tools.{SERVER}.{TOOL}({{}})"
 
 
 def inspect_request(body):
-    for index, item in reversed(function_outputs(body)):
+    for index, item in reversed(tool_outputs(body)):
         if item["call_id"] == CALL_ID:
             return inspect_output(body, index, **EXPECTATIONS)
     return None
@@ -47,7 +48,18 @@ def response_events(model, number, tool=None):
     response = {"id": f"resp_probe_{number}", "object": "response", "created_at": 0,
                 "model": model, "status": "in_progress", "output": []}
     events = [{"type": "response.created", "response": response}]
-    if tool:
+    if tool == ("execute", None):
+        item = {"type": "custom_tool_call", "id": "ctc_probe", "call_id": CALL_ID,
+                "name": "execute", "input": CODE_INPUT, "status": "completed"}
+        events.extend([
+            {"type": "response.output_item.added", "output_index": 0,
+             "item": {**item, "input": "", "status": "in_progress"}},
+            {"type": "response.custom_tool_call_input.delta", "item_id": item["id"],
+             "output_index": 0, "delta": CODE_INPUT},
+            {"type": "response.custom_tool_call_input.done", "item_id": item["id"],
+             "output_index": 0, "input": CODE_INPUT},
+        ])
+    elif tool:
         name, namespace = tool
         item = {"type": "function_call", "id": "fc_probe", "call_id": CALL_ID,
                 "name": name, "arguments": "{}", "status": "completed"}
@@ -127,16 +139,22 @@ class Provider(http.server.BaseHTTPRequestHandler):
             self.server.verdict = verdict
             self.server.observed_request = body
         elif PROMPT in json.dumps(body.get("input")):
-            tool = advertised_tool(body.get("tools", []))
+            tools = body.get("tools", [])
+            if self.server.mode == "code":
+                if any(t.get("type") == "custom" and t.get("name") == "execute" for t in tools):
+                    tool = ("execute", None)
+            else:
+                tool = advertised_tool(tools)
             if not tool and self.server.client == "codex":
                 # Codex may defer advertising MCP tools while retaining their routes.
                 tool = (TOOL, f"mcp__{SERVER}")
-            self.server.tool_offered = tool is not None
+            if tool is not None:
+                self.server.tool_offered = True
         wire = response_events(body.get("model", MODEL), self.server.requests, tool)
         self.reply("text/event-stream", wire)
 
 
-def child_launch(client, binary, root, base_url, case):
+def child_launch(client, binary, root, base_url, case, *, mode="direct"):
     allowed = ("PATH", "HOME", "LOGNAME", "USER", "TMPDIR", "TERM", "LANG", "LC_ALL",
                "CODEX_SANDBOX_NETWORK_DISABLED")
     env = {key: os.environ[key] for key in allowed if key in os.environ}
@@ -154,6 +172,7 @@ def child_launch(client, binary, root, base_url, case):
             "model_providers.fixture.supports_websockets": False,
             f"mcp_servers.{SERVER}.command": fixture[0], f"mcp_servers.{SERVER}.args": fixture[1:],
             f"mcp_servers.{SERVER}.required": True,
+            f"mcp_servers.{SERVER}.tools.{TOOL}.approval_mode": "approve",
         }
         args = [binary, "exec", "--ignore-user-config", "--ignore-rules", "--ephemeral",
                 "--skip-git-repo-check", "--sandbox", "read-only", "--model", MODEL]
@@ -169,9 +188,11 @@ def child_launch(client, binary, root, base_url, case):
                 "OPENCODE_DISABLE_AUTOUPDATE": "1", "OPENCODE_DISABLE_CLAUDE_CODE": "1"})
     config = {"providers": {"openai": {"settings": {"baseURL": base_url, "transport": "http",
                                                      "encoding": "none"}}},
-              "mcp": {"servers": {SERVER: {"type": "local", "command": fixture, "codemode": False}}},
-              "permissions": [{"action": "execute", "resource": "*", "effect": "deny"},
-                              {"action": f"{SERVER}_{TOOL}", "resource": "*", "effect": "allow"}]}
+              "mcp": {"servers": {SERVER: {"type": "local", "command": fixture}}},
+              "permissions": [{"action": f"{SERVER}_{TOOL}", "resource": "*", "effect": "allow"}]}
+    if mode == "direct":
+        config["mcp"]["servers"][SERVER]["codemode"] = False
+        config["permissions"].append({"action": "execute", "resource": "*", "effect": "deny"})
     env["OPENCODE_CONFIG_CONTENT"] = json.dumps(config)
     return [binary, "run", "--standalone", "--model", f"openai/{MODEL}", PROMPT], env
 
@@ -198,13 +219,14 @@ def client_version(binary):
     return lines[0] if lines else None
 
 
-def run_client(client, binary, case, capture_dir):
+def run_client(client, binary, case, capture_dir, *, mode="direct"):
     with http.server.HTTPServer(("127.0.0.1", 0), Provider) as mock, tempfile.TemporaryDirectory() as directory:
         mock.client, mock.requests, mock.tool_offered, mock.verdict = client, 0, False, None
+        mock.mode = mode
         mock.observed_request = None
         root = Path(directory)
         base_url = f"http://127.0.0.1:{mock.server_port}/v1"
-        args, env = child_launch(client, binary, root, base_url, case)
+        args, env = child_launch(client, binary, root, base_url, case, mode=mode)
         thread = threading.Thread(target=mock.serve_forever, daemon=True)
         thread.start()
         try:
@@ -237,7 +259,7 @@ def run_client(client, binary, case, capture_dir):
             verdict["status"] = "observed"
             if capture_dir is not None:
                 with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=capture_dir,
-                                                 prefix=f"{client}-{case}-", suffix=".json", delete=False) as capture:
+                                                 prefix=f"{client}-{mode}-{case}-", suffix=".json", delete=False) as capture:
                     json.dump(mock.observed_request, capture, indent=2)
                     capture.write("\n")
                     verdict["request_file"] = capture.name
@@ -255,7 +277,7 @@ def self_test():
         def finish(self):
             pass
 
-    mock = SimpleNamespace(client="codex", requests=0, tool_offered=False, verdict=None)
+    mock = SimpleNamespace(client="codex", mode="direct", requests=0, tool_offered=False, verdict=None)
 
     def post(body):
         nonlocal output
@@ -274,6 +296,30 @@ def self_test():
     assert mock.verdict is None and mock.tool_offered
     assert events[-1]["response"]["output"][0]["call_id"] == CALL_ID
     assert events[-1]["response"]["output"][0]["namespace"] == f"mcp__{SERVER}"
+
+    # OpenCode may send a second request with the same prompt but no tools.
+    mock.client, mock.tool_offered = "opencode", False
+    post({**first, "tools": [{"type": "function", "name": f"{SERVER}_{TOOL}"}]})
+    assert mock.tool_offered
+    events = post({"input": first["input"]})
+    assert events[-1]["response"]["output"][0]["type"] == "message"
+    assert mock.tool_offered
+
+    mock.mode, mock.tool_offered = "code", False
+    events = post(first)
+    assert not mock.tool_offered, "Code Mode must never fall back to a direct call"
+    events = post({**first, "tools": [{"type": "custom", "name": "execute"}]})
+    call = events[-1]["response"]["output"][0]
+    assert mock.tool_offered and call["type"] == "custom_tool_call" and call["name"] == "execute"
+    assert call["input"] == "return await tools.fixtureprobe.read_probe({})"
+    custom = {"type": "custom_tool_call_output", "call_id": CALL_ID,
+              "output": [{"type": "input_text", "text": json.dumps(STRUCTURED)},
+                         {"type": "input_image", "image_url": DATA_URL}]}
+    events = post({"input": [*first["input"], call, custom]})
+    assert mock.verdict == {"image": "native", "exact_png_count": 1, "text": False,
+                            "json_marker_visible": True}
+    assert events[-1]["response"]["output"][0]["type"] == "message"
+    mock.mode = "direct"
 
     text = {"type": "input_text", "text": MARKER}
     image = {"type": "input_image", "image_url": DATA_URL}

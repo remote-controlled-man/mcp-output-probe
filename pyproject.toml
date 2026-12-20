@@ -22,6 +22,11 @@ classifiers = [
 [project.scripts]
 mcp-output-probe = "mcp_output_probe.cli:main"
 
+[project.urls]
+Repository = "https://github.com/remote-controlled-man/mcp-output-probe"
+Report = "https://github.com/remote-controlled-man/mcp-output-probe/blob/main/examples/compatibility.md"
+Issues = "https://github.com/remote-controlled-man/mcp-output-probe/issues"
+
 [tool.uv.build-backend]
 module-root = ""
-source-include = ["CONTRIBUTING.md", "examples/**", "mcp_output_probe.py", "tests/**"]
+source-include = ["ARCHITECTURE.md", "CITATION.cff", "CONTRIBUTING.md", "examples/**", "mcp_output_probe.py", "tests/**"]

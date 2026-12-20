@@ -39,10 +39,10 @@ def serve_fixture(case, call_receipt=None):
               "required": list(STRUCTURED)}
     tool = {"name": TOOL, "description": "Return a test PNG and marker.",
             "inputSchema": {"type": "object", "properties": {}}}
-    if case != "without-json":
+    if case in ("mixed", "mirror-json"):
         result["structuredContent"] = STRUCTURED
         tool["outputSchema"] = schema
-    if case == "mirror-json":
+    if case in ("mirror-json", "text-json"):
         result["content"].append({"type": "text", "text": json.dumps(STRUCTURED)})
     for raw in sys.stdin:
         request = json.loads(raw)

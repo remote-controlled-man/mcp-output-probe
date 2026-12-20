@@ -1,25 +1,67 @@
-# Contributing
+# Contributing to MCP Output Probe
 
-Use Python 3.11 or newer. The package and tests use the standard library.
+Start with the [study](examples/compatibility.md) and the
+[measurement point](ARCHITECTURE.md#measurement-point). A useful report
+distinguishes what the MCP server returned, what the client sent and
+what evidence is missing.
+
+## Verify a checkout
+
+Use Python 3.11 or newer. Runtime code and tests use the standard library.
+The build backend is pinned to a compatible range in `pyproject.toml`.
 
 ```sh
-python -m venv .venv
-source .venv/bin/activate
+python3 -m venv .venv
+. .venv/bin/activate
 python -m pip install .
 python -m unittest discover -s tests -v
 mcp-output-probe self-test
+mcp-output-probe inspect examples/responses.json --fixture
+python -I examples/verify.py
 ```
 
-Reinstall after editing if you want to test the installed command. To run the
-working tree directly, use `python mcp_output_probe.py --help`.
+Reinstall after editing. The CLI tests run the installed module outside
+the checkout. GitHub Actions builds a wheel and runs the offline checks on
+Ubuntu and macOS with Python 3.11 and 3.14.
 
-The [request inspector](mcp_output_probe/responses_payload.py) is pure
-Python, the [fixture](mcp_output_probe/fixture.py) speaks MCP over stdio,
-and the [live runner](mcp_output_probe/live.py) drives the clients and
-captures their Responses requests. Keep request classification independent of
-subprocesses and network access so it can be tested offline.
+## Reproduce or challenge a result
 
-For a compatibility report, include each client's version, the fixture case,
-and the observed classification. A client that did not forward the fixture's
-tool result should be reported as inconclusive. Use a minimal synthetic request
-when sharing evidence. Real request files can contain conversation and tool data.
+From the repository root, run `sh examples/reproduce.sh` for the published
+versions. It installs both clients locally and writes raw data under
+`captures/`. It needs npm access and loopback permission. To test another
+version already on `PATH`, use a new directory for each comparison.
+
+```sh
+mkdir -p captures
+run=$(mktemp -d "$PWD/captures/compare.XXXXXX")
+python3 -m mcp_output_probe compare --opencode-mode both \
+  --format jsonl --capture-dir "$run" > "$run/results.jsonl"
+```
+
+Include the OS, architecture, CLI versions, mode, case, client exit status,
+fixture receipt and expected versus observed values in your issue. If
+`execute` was used, include the exact synthetic program. Report an
+unavailable trial as blocked or inconclusive. Do not count it as loss.
+
+## Share minimal evidence
+
+- Use a synthetic input. Keep raw requests, logs, credentials and client
+  settings local. Never upload `captures/`.
+- For each matched pair keep the call type, call ID, tool name, namespace
+  if present, arguments or program and the result payload. Retain the
+  model label, version, mode, case, receipt flags and exit status.
+- Remove unrelated input, generated IDs, paths, headers, instructions and
+  tool catalogs. Normalize the endpoint URL. Inspect the reduced data by
+  hand before sharing. The bundled [example](examples/compatibility.json)
+  shows the resulting format.
+
+## Change the probe
+
+Keep parsing independent of process launch and network access. Add an
+offline test for a new wire shape. Exercise both positive and negative
+cases for evidence checks. Changes to a launcher or the scripted exchange
+also need a live result or an explicit account of what prevented one.
+
+When updating the report, state the controls and limitations, link each
+row to its evidence and verify the exact published commands in a clean
+checkout. Explain any changed expectation using the captured request.

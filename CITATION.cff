@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "Please cite this software and identify the client versions and execution modes in your results."
+title: "MCP Output Probe"
+type: software
+authors:
+  - name: "MCP Output Probe contributors"
+version: "0.1.0"
+license: MIT
+repository-code: "https://github.com/remote-controlled-man/mcp-output-probe"
+url: "https://github.com/remote-controlled-man/mcp-output-probe/blob/main/examples/compatibility.md"
+keywords:
+  - Model Context Protocol
+  - multimodal tool calls
+  - interoperability
+  - reproducibility

@@ -30,12 +30,12 @@ def model_text(output):
     return ""
 
 
-def function_outputs(body):
+def tool_outputs(body):
     items = body.get("input")
     if not isinstance(items, list):
         return []
     return [(index, item) for index, item in enumerate(items)
-            if isinstance(item, dict) and item.get("type") == "function_call_output"
+            if isinstance(item, dict) and item.get("type") in ("function_call_output", "custom_tool_call_output")
             and isinstance(item.get("call_id"), str) and item["call_id"]
             and isinstance(item.get("output"), (str, list))]
 
@@ -109,7 +109,7 @@ def request_bodies(document):
 def inspect_document(document, source, *, call_id=None, **expectations):
     rows = []
     for request, body in enumerate(request_bodies(document), 1):
-        for index, output in function_outputs(body):
+        for index, output in tool_outputs(body):
             if call_id is not None and output["call_id"] != call_id:
                 continue
             verdict = inspect_output(body, index, **expectations)

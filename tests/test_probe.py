@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from mcp_output_probe import cli
-from mcp_output_probe.fixture import CALL_ID, MARKER, STRUCTURED
+from mcp_output_probe.fixture import B64, CALL_ID, MARKER, STRUCTURED
 from mcp_output_probe.live import FIXTURE_RECEIPT, child_launch, missing_observation
 
 
@@ -32,6 +32,27 @@ class InstalledCLI(unittest.TestCase):
         self.assertTrue(report["text"])
         self.assertTrue(report["json_marker_visible"])
 
+    def test_published_comparison_replays_all_three_routes(self):
+        evidence = ROOT / "examples" / "compatibility.json"
+        result = self.run_cli("inspect", str(evidence), "--fixture")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = [json.loads(line) for line in result.stdout.splitlines()]
+        interactions = json.loads(evidence.read_text(encoding="utf-8"))["interactions"]
+        self.assertEqual([row["request"] for row in rows], list(range(1, 13)))
+        routes = []
+        for record, row in zip(interactions, rows, strict=True):
+            if record["fixture_case"] != "text-json":
+                continue
+            routes.append((record["client"], record["mode"]))
+            self.assertEqual(row["image"], "native")
+            self.assertEqual(row["exact_png_count"], 1)
+            self.assertTrue(row["text"] and row["json_marker_visible"])
+            output = record["request"]["body"]["input"][-1]["output"]
+            lines = [line for p in output if p["type"] == "input_text" for line in p["text"].splitlines()]
+            self.assertIn(MARKER, lines)
+            self.assertEqual(json.loads(lines[-1]), STRUCTURED)
+        self.assertCountEqual(routes, [("codex", "direct"), ("opencode", "direct"), ("opencode", "code")])
+
     def test_missing_call_is_inconclusive(self):
         result = self.run_cli("inspect", "--fixture", "-", input='{"input": []}')
         self.assertEqual(result.returncode, 2, result.stderr)
@@ -51,7 +72,66 @@ class InstalledCLI(unittest.TestCase):
         self.assertTrue(report["json_marker_visible"])
 
 
+class StudyVerification(unittest.TestCase):
+    def test_verifier_identifies_failed_trial_metadata(self):
+        example = ROOT / "examples" / "compatibility.json"
+        command = [sys.executable, "-I", str(ROOT / "examples" / "verify.py")]
+        for field, value in (("client_version", None), ("client_exit", 1), ("client_exit", False),
+                             ("status", "inconclusive"), ("fixture_called", False), ("scripted_tool_call", False)):
+            with self.subTest(field=field, value=value), tempfile.TemporaryDirectory() as workspace:
+                data = json.loads(example.read_text(encoding="utf-8"))
+                data["interactions"][0][field] = value
+                altered = Path(workspace) / "sample.json"
+                altered.write_text(json.dumps(data), encoding="utf-8")
+                result = subprocess.run([*command, str(altered)], capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn(f"codex / direct / mixed: {field}", result.stderr)
+
+    def test_verifier_checks_fields_route_and_coverage(self):
+        example = ROOT / "examples" / "compatibility.json"
+        command = [sys.executable, "-I", str(ROOT / "examples" / "verify.py")]
+        result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("12/12", result.stdout)
+        for change in ("field", "route", "duplicate", "receipt", "png"):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as workspace:
+                data = json.loads(example.read_text(encoding="utf-8"))
+                rows = data["interactions"]
+                call, reply = rows[-1]["request"]["body"]["input"]
+                if change == "field":
+                    reply["output"][0]["text"] = MARKER + "\n" + json.dumps({**STRUCTURED, "width": 7})
+                elif change == "route":
+                    call["input"] = "return 42"
+                elif change == "duplicate":
+                    rows[0] = rows[1]
+                elif change == "receipt":
+                    rows[-1]["fixture_called"] = False
+                else:
+                    reply["output"][1]["image_url"] = "data:image/png;base64,YQ=="
+                altered = Path(workspace) / "sample.json"
+                altered.write_text(json.dumps(data), encoding="utf-8")
+                result = subprocess.run([*command, str(altered)], capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn("FAIL", result.stderr)
+
+
 class StdioFixture(unittest.TestCase):
+    def test_code_mode_uses_opencode_defaults_for_mcp_and_execute(self):
+        with tempfile.TemporaryDirectory() as workspace:
+            _, env = child_launch("opencode", "opencode", Path(workspace),
+                                  "http://127.0.0.1:1/v1", "mixed", mode="code")
+        config = json.loads(env["OPENCODE_CONFIG_CONTENT"])
+        self.assertNotIn("codemode", config["mcp"]["servers"]["fixtureprobe"])
+        self.assertNotIn("execute", [rule["action"] for rule in config["permissions"]])
+
+    def test_codex_allows_the_fixture_without_interactive_approval(self):
+        with tempfile.TemporaryDirectory() as workspace:
+            args, _ = child_launch("codex", "codex", Path(workspace), "http://127.0.0.1:1/v1", "mixed")
+        settings = dict(args[index + 1].split("=", 1) for index, value in enumerate(args) if value == "-c")
+        self.assertEqual(settings["approval_policy"], '"never"')
+        self.assertEqual(args[args.index("--sandbox") + 1], "read-only")
+        self.assertEqual(settings.get("mcp_servers.fixtureprobe.tools.read_probe.approval_mode"), '"approve"')
+
     def test_launchers_configure_an_executable_installed_fixture(self):
         requests = [
             {"id": 1, "method": "initialize", "params": {"protocolVersion": "2025-11-25"}},
@@ -61,7 +141,7 @@ class StdioFixture(unittest.TestCase):
         ]
         payload = "".join(json.dumps({"jsonrpc": "2.0", **request}) + "\n" for request in requests)
         for client in ("codex", "opencode"):
-            for case in ("mixed", "without-json", "mirror-json"):
+            for case in ("mixed", "without-json", "mirror-json", "text-json"):
                 with self.subTest(client=client, case=case), tempfile.TemporaryDirectory() as workspace:
                     args, env = child_launch(client, client, Path(workspace), "http://127.0.0.1:1/v1", case)
                     if client == "codex":
@@ -78,17 +158,45 @@ class StdioFixture(unittest.TestCase):
                     hello, tools, call = (json.loads(line)["result"] for line in result.stdout.splitlines())
                     self.assertEqual(hello["protocolVersion"], "2025-11-25")
                     self.assertEqual(tools["tools"][0]["name"], "read_probe")
-                    self.assertEqual(call["content"][0]["text"], MARKER)
-                    self.assertEqual(call["content"][1]["mimeType"], "image/png")
+                    self.assertEqual(call["content"][0], {"type": "text", "text": MARKER})
+                    self.assertEqual(call["content"][1], {"type": "image", "mimeType": "image/png", "data": B64})
                     self.assertTrue((Path(workspace) / FIXTURE_RECEIPT).exists())
-                    self.assertEqual("structuredContent" in call, case != "without-json")
-                    if case == "mirror-json":
+                    structured = case in ("mixed", "mirror-json")
+                    self.assertEqual("outputSchema" in tools["tools"][0], structured)
+                    self.assertEqual("structuredContent" in call, structured)
+                    if structured:
+                        self.assertEqual(call["structuredContent"], STRUCTURED)
+                    as_text = case in ("mirror-json", "text-json")
+                    self.assertEqual(len(call["content"]), 3 if as_text else 2)
+                    if as_text:
+                        self.assertEqual(call["content"][2]["type"], "text")
                         self.assertEqual(json.loads(call["content"][2]["text"]), STRUCTURED)
 
 
 class Comparison(unittest.TestCase):
+    def test_both_opencode_modes_keep_separate_rows_even_when_blocked(self):
+        stdout = io.StringIO()
+        with redirect_stdout(stdout), patch.object(cli.shutil, "which", return_value=None):
+            status = cli.main(["compare", "--opencode-mode", "both", "--format", "jsonl"])
+        rows = [json.loads(line) for line in stdout.getvalue().splitlines()]
+        self.assertEqual(status, 2)
+        self.assertEqual([(r["client"], r["mode"], r["fixture_case"]) for r in rows],
+                         [(client, mode, case) for client, mode in
+                          [("codex", "direct"), ("opencode", "direct"), ("opencode", "code")]
+                          for case in ("mixed", "without-json", "mirror-json", "text-json")])
+
+    def test_text_json_probe_selects_only_the_compatible_case(self):
+        stdout = io.StringIO()
+        with redirect_stdout(stdout), patch.object(cli.shutil, "which", return_value=None):
+            status = cli.main(["probe", "--text-json"])
+        rows = [json.loads(line) for line in stdout.getvalue().splitlines()]
+        self.assertEqual(status, 2)
+        self.assertEqual([(row["client"], row["fixture_case"]) for row in rows],
+                         [("codex", "text-json"), ("opencode", "text-json")])
+
     def test_comparison_runs_each_available_case_and_reports_missing_client(self):
-        def trial(client, binary, case, capture_dir):
+        def trial(client, binary, case, capture_dir, *, mode):
+            self.assertEqual(mode, "direct")
             self.assertEqual(binary, "/tmp/codex")
             self.assertTrue(capture_dir.is_dir())
             return {"client": client, "fixture_case": case, "status": "observed",
@@ -103,12 +211,12 @@ class Comparison(unittest.TestCase):
             status = cli.main(["compare", "--capture-dir", str(Path(workspace) / "captures"), "--format", "jsonl"])
 
         rows = [json.loads(row) for row in stdout.getvalue().splitlines()]
-        cases = ["mixed", "without-json", "mirror-json"]
+        cases = ["mixed", "without-json", "mirror-json", "text-json"]
         self.assertEqual(status, 2)
         self.assertEqual([row["fixture_case"] for row in rows], cases * 2)
-        self.assertEqual([row["status"] for row in rows], ["observed"] * 3 + ["blocked"] * 3)
-        self.assertTrue(all(row["client_version"] == "codex-cli test" for row in rows[:3]))
-        self.assertTrue(all("result" not in row for row in rows[3:]))
+        self.assertEqual([row["status"] for row in rows], ["observed"] * 4 + ["blocked"] * 4)
+        self.assertTrue(all(row["client_version"] == "codex-cli test" for row in rows[:4]))
+        self.assertTrue(all("result" not in row for row in rows[4:]))
 
     def test_blocked_comparison_does_not_create_a_capture_directory(self):
         stdout = io.StringIO()
@@ -122,7 +230,7 @@ class Comparison(unittest.TestCase):
             launch.assert_not_called()
         self.assertEqual(status, 2)
         self.assertIn("PNG", stdout.getvalue())
-        self.assertEqual(stdout.getvalue().count("loopback denied"), 3)
+        self.assertEqual(stdout.getvalue().count("loopback denied"), 4)
 
     def test_tool_error_cannot_count_as_an_observation(self):
         reason = missing_observation(requests=2, tool_offered=True, fixture_called=False, captured=True)
