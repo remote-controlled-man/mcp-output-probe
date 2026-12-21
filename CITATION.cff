@@ -4,10 +4,10 @@ title: "MCP Output Probe"
 type: software
 authors:
   - name: "MCP Output Probe contributors"
-version: "0.1.0"
+version: "0.2.0"
 license: MIT
 repository-code: "https://github.com/remote-controlled-man/mcp-output-probe"
-url: "https://github.com/remote-controlled-man/mcp-output-probe/blob/main/examples/compatibility.md"
+url: "https://github.com/remote-controlled-man/mcp-output-probe/blob/v0.2.0/examples/typed.md"
 keywords:
   - Model Context Protocol
   - multimodal tool calls

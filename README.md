@@ -8,7 +8,7 @@ Python CLI checks what the client actually sent. It can inspect a saved
 OpenAI Responses request offline or drive real CLIs against a local,
 scripted endpoint. No model credentials are needed.
 
-[Study and methods](examples/compatibility.md) · [Request excerpts](examples/compatibility.json) · [Architecture](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
+[Baseline](examples/compatibility.md) · [Keeping the schema](examples/typed.md) · [Architecture](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
 
 ## One result, three different requests
 
@@ -28,26 +28,43 @@ PNG means one byte-identical native image. JSON means the complete object
 could be parsed. Code Mode used a fixed `execute` program that returned
 the tool value. Other programs can yield different results.
 
-**For tool authors** — If the model needs all three items, `text-json`
-worked across the three tested paths. It gives up the typed MCP result.
-Keep existing schema-dependent consumers in mind before changing a tool.
-The [report](examples/compatibility.md#implications-for-tool-authors)
-includes the exact payload and discusses that trade-off.
+When only the server can change, [`text-json`](examples/compatibility.md#implications-for-tool-authors)
+worked across these paths at the cost of the typed result.
 
-## Reproduce the study
+## Keep the schema and all three values
+
+With control of the client, **one MCP call sufficed**. The
+[second study](examples/typed.md) held `outputSchema` and
+`structuredContent` fixed. We recovered the original caption, an exact
+native PNG and a parseable copy of the object in the same tool output.
+
+| Client | Tested way to keep all three |
+| --- | --- |
+| Codex 0.179.0 | Enable experimental Code Mode and [explicitly emit all three](examples/typed.md#codex-code-mode). |
+| OpenCode 2.6.6 direct | Use `mirror-json` with no plugin, or use the plugin with `mixed`. |
+| OpenCode 2.6.6 Code Mode | Keep Code Mode enabled and use the [fixture-specific plugin](mcp_output_probe/opencode_plugin/index.js) with the tested return program. |
+| Codex 0.180.0-alpha.13 direct | Enable the experimental `mcp_direct_call_mixed_output` flag. This is a preview build. |
+
+The OpenCode plugin is a scoped example for this fixture. It preserves the
+object used by the script. These results depend on the client configuration
+and program. The model request carries the JSON as text.
+
+## Reproduce the studies
 
 ### 1. Verify the published evidence offline
 
-Use Python 3.11+ from the repository root. The verifier uses only the
-standard library and checks the [12 reduced requests](examples/compatibility.json).
+Use Python 3.11+ from the root of this checkout or extracted source
+archive. The original `v0.1.0` tag contains only the baseline. Check for
+`examples/typed.json` before running the second study. The verifier uses only the
+standard library to check the [baseline](examples/compatibility.json)
+and the [schema-bearing calls](examples/typed.json).
 
 ```sh
-git clone https://github.com/remote-controlled-man/mcp-output-probe.git
-cd mcp-output-probe
 python3 examples/verify.py
+python3 examples/verify.py --typed
 ```
 
-Expect `12/12 match the published matrix`. This checks agreement with the
+Expect `12/12` and `16/16` respectively. This checks agreement with the
 reported observations, including the cases where the client omitted data.
 
 ### 2. Repeat the experiment with real clients
@@ -56,11 +73,14 @@ On macOS or Linux with Node.js, npm and loopback access, run
 
 ```sh
 sh examples/reproduce.sh
+sh examples/reproduce.sh typed
 ```
 
 The script downloads the pinned CLIs into a fresh directory under
-`captures/`, isolates their home directories, runs all 12 cases and
-verifies the resulting requests. The simulated provider listens only on
+`captures/`, isolates their home directories and verifies the resulting
+requests. The second command also installs the preview separately. See
+[stable-only instructions](examples/typed.md#reproduction) to skip it.
+The simulated provider listens only on
 `127.0.0.1`. The experiment measures request construction. It cannot
 measure a model's understanding of the content.
 
@@ -92,6 +112,7 @@ python3 -m mcp_output_probe probe --client opencode --opencode-mode code --text-
 | `inspect` | Reads a request, an HTTP recording with `interactions`, or `-` for stdin. Emits JSON Lines. |
 | `probe` | Runs one synthetic case. Defaults to `mixed`. Use `--without-json`, `--mirror-json` or `--text-json` to change it. |
 | `compare` | Runs all four cases per selected route. Saves matched requests and supports `--format jsonl`. |
+| `typed` | Runs two schema-bearing cases across six stable configurations. Use `--preview-codex PATH` to add four preview trials. Emits JSON Lines with fixture receipts. |
 | `self-test` | Exercises the scripted Responses exchange in memory, without a network socket. |
 
 For `probe` and `compare`, `--client` selects `codex`, `opencode` or
@@ -119,8 +140,8 @@ python3 -m mcp_output_probe inspect request.json --call-id call_123 \
 
 ## Scope and citation
 
-The live experiment covers two pinned CLI versions, three execution paths
-and a small synthetic PNG. [Limitations](examples/compatibility.md#limitations)
+The studies cover two stable CLI releases, one Codex preview and a
+small synthetic PNG. [Limitations](examples/compatibility.md#limitations)
 include large payloads, other transports and model-selected programs.
 
 If you use the evidence, cite [MCP Output Probe](CITATION.cff) with the

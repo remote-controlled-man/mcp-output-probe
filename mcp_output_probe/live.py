@@ -20,6 +20,10 @@ MODEL = "gpt-5.5"
 PROMPT = "Use the fixtureprobe MCP tool to return its test image, then say OK."
 FIXTURE_RECEIPT = "fixture-called"
 CODE_INPUT = f"return await tools.{SERVER}.{TOOL}({{}})"
+CODEX_INPUT = f"""const r = await tools.mcp__{SERVER}__{TOOL}({{}})
+text(r.content[0].text)
+image(r.content[1])
+text(r.structuredContent)"""
 
 
 def inspect_request(body):
@@ -48,16 +52,17 @@ def response_events(model, number, tool=None):
     response = {"id": f"resp_probe_{number}", "object": "response", "created_at": 0,
                 "model": model, "status": "in_progress", "output": []}
     events = [{"type": "response.created", "response": response}]
-    if tool == ("execute", None):
+    if tool in (("execute", None), ("exec", None)):
+        program = CODEX_INPUT if tool[0] == "exec" else CODE_INPUT
         item = {"type": "custom_tool_call", "id": "ctc_probe", "call_id": CALL_ID,
-                "name": "execute", "input": CODE_INPUT, "status": "completed"}
+                "name": tool[0], "input": program, "status": "completed"}
         events.extend([
             {"type": "response.output_item.added", "output_index": 0,
              "item": {**item, "input": "", "status": "in_progress"}},
             {"type": "response.custom_tool_call_input.delta", "item_id": item["id"],
-             "output_index": 0, "delta": CODE_INPUT},
+             "output_index": 0, "delta": program},
             {"type": "response.custom_tool_call_input.done", "item_id": item["id"],
-             "output_index": 0, "input": CODE_INPUT},
+             "output_index": 0, "input": program},
         ])
     elif tool:
         name, namespace = tool
@@ -140,14 +145,15 @@ class Provider(http.server.BaseHTTPRequestHandler):
             self.server.observed_request = body
         elif PROMPT in json.dumps(body.get("input")):
             tools = body.get("tools", [])
-            if self.server.mode == "code":
-                if any(t.get("type") == "custom" and t.get("name") == "execute" for t in tools):
-                    tool = ("execute", None)
+            if self.server.mode in ("code", "code-plugin"):
+                name = "exec" if self.server.client == "codex" else "execute"
+                if any(t.get("type") == "custom" and t.get("name") == name for t in tools):
+                    tool = (name, None)
             else:
                 tool = advertised_tool(tools)
-            if not tool and self.server.client == "codex":
-                # Codex may defer advertising MCP tools while retaining their routes.
-                tool = (TOOL, f"mcp__{SERVER}")
+                if not tool and self.server.client == "codex":
+                    # Codex may defer advertising MCP tools while retaining their routes.
+                    tool = (TOOL, f"mcp__{SERVER}")
             if tool is not None:
                 self.server.tool_offered = True
         wire = response_events(body.get("model", MODEL), self.server.requests, tool)
@@ -176,6 +182,10 @@ def child_launch(client, binary, root, base_url, case, *, mode="direct"):
         }
         args = [binary, "exec", "--ignore-user-config", "--ignore-rules", "--ephemeral",
                 "--skip-git-repo-check", "--sandbox", "read-only", "--model", MODEL]
+        if mode == "code":
+            args.extend(["--enable", "code_mode"])
+        elif mode == "mixed-output":
+            args.extend(["--enable", "mcp_direct_call_mixed_output"])
         for key, value in settings.items():
             args.extend(["-c", f"{key}={json.dumps(value)}"])
         return [*args, PROMPT], env
@@ -190,9 +200,11 @@ def child_launch(client, binary, root, base_url, case, *, mode="direct"):
                                                      "encoding": "none"}}},
               "mcp": {"servers": {SERVER: {"type": "local", "command": fixture}}},
               "permissions": [{"action": f"{SERVER}_{TOOL}", "resource": "*", "effect": "allow"}]}
-    if mode == "direct":
+    if mode in ("direct", "direct-plugin"):
         config["mcp"]["servers"][SERVER]["codemode"] = False
         config["permissions"].append({"action": "execute", "resource": "*", "effect": "deny"})
+    if mode in ("direct-plugin", "code-plugin"):
+        config["plugins"] = [str(Path(__file__).with_name("opencode_plugin").resolve())]
     env["OPENCODE_CONFIG_CONTENT"] = json.dumps(config)
     return [binary, "run", "--standalone", "--model", f"openai/{MODEL}", PROMPT], env
 
@@ -212,10 +224,13 @@ def missing_observation(requests, tool_offered, fixture_called, captured):
 def client_version(binary):
     try:
         result = subprocess.run([binary, "--version"], check=True, capture_output=True,
-                                text=True, stdin=subprocess.DEVNULL, timeout=5)
-    except (OSError, subprocess.SubprocessError):
+                                text=True, stdin=subprocess.DEVNULL, timeout=30)
+    except (OSError, subprocess.SubprocessError) as error:
+        print(f"{Path(binary).name} --version failed ({type(error).__name__})", file=sys.stderr)
         return None
     lines = result.stdout.strip().splitlines()
+    if not lines:
+        print(f"{Path(binary).name} --version returned empty stdout", file=sys.stderr)
     return lines[0] if lines else None
 
 
@@ -246,10 +261,15 @@ def run_client(client, binary, case, capture_dir, *, mode="direct"):
         finally:
             mock.shutdown()
             thread.join()
-        fixture_called = (root / FIXTURE_RECEIPT).exists()
+        receipt = root / FIXTURE_RECEIPT
+        try:
+            calls = [json.loads(line) for line in receipt.read_text(encoding="utf-8").splitlines()]
+        except (OSError, ValueError):
+            calls = []
+        fixture_called = bool(calls)
         reason = missing_observation(mock.requests, mock.tool_offered, fixture_called, mock.verdict is not None)
         verdict = {"client": client, "fixture_case": case, "client_exit": status, "local_requests": mock.requests,
-                   "scripted_tool_call": mock.tool_offered, "fixture_called": fixture_called,
+                   "scripted_tool_call": mock.tool_offered, "fixture_called": fixture_called, "fixture_calls": calls,
                    "result": mock.verdict if reason is None else None}
         if reason:
             verdict["status"] = "inconclusive"
@@ -319,6 +339,16 @@ def self_test():
     assert mock.verdict == {"image": "native", "exact_png_count": 1, "text": False,
                             "json_marker_visible": True}
     assert events[-1]["response"]["output"][0]["type"] == "message"
+    mock.client, mock.mode, mock.tool_offered = "codex", "code", False
+    events = post(first)
+    assert not mock.tool_offered, "Codex exec must not fall back to a direct call"
+    events = post({**first, "tools": [{"type": "custom", "name": "exec"}]})
+    call = events[-1]["response"]["output"][0]
+    assert mock.tool_offered and call["type"] == "custom_tool_call" and call["name"] == "exec"
+    assert call["input"].splitlines() == [
+        "const r = await tools.mcp__fixtureprobe__read_probe({})",
+        "text(r.content[0].text)", "image(r.content[1])", "text(r.structuredContent)"]
+    assert events[2]["delta"] == events[3]["input"] == call["input"]
     mock.mode = "direct"
 
     text = {"type": "input_text", "text": MARKER}

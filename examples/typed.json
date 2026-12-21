@@ -1,0 +1,1350 @@
+{
+  "interactions": [
+    {
+      "client": "codex",
+      "client_version": "codex-cli 0.179.0",
+      "mode": "direct",
+      "fixture_case": "mixed",
+      "status": "observed",
+      "client_exit": 0,
+      "fixture_called": true,
+      "scripted_tool_call": true,
+      "fixture_calls": [
+        {
+          "outputSchema": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "marker": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "width",
+              "height",
+              "marker"
+            ]
+          },
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "mcp-output-probe-text"
+              },
+              {
+                "type": "image",
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+              }
+            ],
+            "isError": false,
+            "structuredContent": {
+              "width": 1,
+              "height": 1,
+              "marker": "mcp-output-probe-json"
+            }
+          }
+        }
+      ],
+      "request": {
+        "url": "/v1/responses",
+        "body": {
+          "model": "gpt-5.5",
+          "input": [
+            {
+              "type": "function_call",
+              "call_id": "call_mcp_output_probe",
+              "name": "read_probe",
+              "namespace": "mcp__fixtureprobe",
+              "arguments": "{}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_mcp_output_probe",
+              "output": "Wall time: 0.0004 seconds\nOutput:\n{\"width\":1,\"height\":1,\"marker\":\"mcp-output-probe-json\"}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client": "codex",
+      "client_version": "codex-cli 0.179.0",
+      "mode": "direct",
+      "fixture_case": "mirror-json",
+      "status": "observed",
+      "client_exit": 0,
+      "fixture_called": true,
+      "scripted_tool_call": true,
+      "fixture_calls": [
+        {
+          "outputSchema": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "marker": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "width",
+              "height",
+              "marker"
+            ]
+          },
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "mcp-output-probe-text"
+              },
+              {
+                "type": "image",
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+              },
+              {
+                "type": "text",
+                "text": "{\"width\": 1, \"height\": 1, \"marker\": \"mcp-output-probe-json\"}"
+              }
+            ],
+            "isError": false,
+            "structuredContent": {
+              "width": 1,
+              "height": 1,
+              "marker": "mcp-output-probe-json"
+            }
+          }
+        }
+      ],
+      "request": {
+        "url": "/v1/responses",
+        "body": {
+          "model": "gpt-5.5",
+          "input": [
+            {
+              "type": "function_call",
+              "call_id": "call_mcp_output_probe",
+              "name": "read_probe",
+              "namespace": "mcp__fixtureprobe",
+              "arguments": "{}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_mcp_output_probe",
+              "output": "Wall time: 0.0004 seconds\nOutput:\n{\"width\":1,\"height\":1,\"marker\":\"mcp-output-probe-json\"}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client": "codex",
+      "client_version": "codex-cli 0.179.0",
+      "mode": "code",
+      "fixture_case": "mixed",
+      "status": "observed",
+      "client_exit": 0,
+      "fixture_called": true,
+      "scripted_tool_call": true,
+      "fixture_calls": [
+        {
+          "outputSchema": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "marker": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "width",
+              "height",
+              "marker"
+            ]
+          },
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "mcp-output-probe-text"
+              },
+              {
+                "type": "image",
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+              }
+            ],
+            "isError": false,
+            "structuredContent": {
+              "width": 1,
+              "height": 1,
+              "marker": "mcp-output-probe-json"
+            }
+          }
+        }
+      ],
+      "request": {
+        "url": "/v1/responses",
+        "body": {
+          "model": "gpt-5.5",
+          "input": [
+            {
+              "type": "custom_tool_call",
+              "call_id": "call_mcp_output_probe",
+              "name": "exec",
+              "input": "const r = await tools.mcp__fixtureprobe__read_probe({})\ntext(r.content[0].text)\nimage(r.content[1])\ntext(r.structuredContent)"
+            },
+            {
+              "type": "custom_tool_call_output",
+              "call_id": "call_mcp_output_probe",
+              "output": [
+                {
+                  "type": "input_text",
+                  "text": "Script completed\nWall time 0.0 seconds\nOutput:\n"
+                },
+                {
+                  "type": "input_text",
+                  "text": "mcp-output-probe-text"
+                },
+                {
+                  "type": "input_image",
+                  "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
+                  "detail": "original"
+                },
+                {
+                  "type": "input_text",
+                  "text": "{\"width\":1,\"height\":1,\"marker\":\"mcp-output-probe-json\"}"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client": "codex",
+      "client_version": "codex-cli 0.179.0",
+      "mode": "code",
+      "fixture_case": "mirror-json",
+      "status": "observed",
+      "client_exit": 0,
+      "fixture_called": true,
+      "scripted_tool_call": true,
+      "fixture_calls": [
+        {
+          "outputSchema": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "marker": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "width",
+              "height",
+              "marker"
+            ]
+          },
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "mcp-output-probe-text"
+              },
+              {
+                "type": "image",
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+              },
+              {
+                "type": "text",
+                "text": "{\"width\": 1, \"height\": 1, \"marker\": \"mcp-output-probe-json\"}"
+              }
+            ],
+            "isError": false,
+            "structuredContent": {
+              "width": 1,
+              "height": 1,
+              "marker": "mcp-output-probe-json"
+            }
+          }
+        }
+      ],
+      "request": {
+        "url": "/v1/responses",
+        "body": {
+          "model": "gpt-5.5",
+          "input": [
+            {
+              "type": "custom_tool_call",
+              "call_id": "call_mcp_output_probe",
+              "name": "exec",
+              "input": "const r = await tools.mcp__fixtureprobe__read_probe({})\ntext(r.content[0].text)\nimage(r.content[1])\ntext(r.structuredContent)"
+            },
+            {
+              "type": "custom_tool_call_output",
+              "call_id": "call_mcp_output_probe",
+              "output": [
+                {
+                  "type": "input_text",
+                  "text": "Script completed\nWall time 0.0 seconds\nOutput:\n"
+                },
+                {
+                  "type": "input_text",
+                  "text": "mcp-output-probe-text"
+                },
+                {
+                  "type": "input_image",
+                  "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
+                  "detail": "original"
+                },
+                {
+                  "type": "input_text",
+                  "text": "{\"width\":1,\"height\":1,\"marker\":\"mcp-output-probe-json\"}"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client": "opencode",
+      "client_version": "opencode v2.6.6",
+      "mode": "direct",
+      "fixture_case": "mixed",
+      "status": "observed",
+      "client_exit": 0,
+      "fixture_called": true,
+      "scripted_tool_call": true,
+      "fixture_calls": [
+        {
+          "outputSchema": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "marker": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "width",
+              "height",
+              "marker"
+            ]
+          },
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "mcp-output-probe-text"
+              },
+              {
+                "type": "image",
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+              }
+            ],
+            "isError": false,
+            "structuredContent": {
+              "width": 1,
+              "height": 1,
+              "marker": "mcp-output-probe-json"
+            }
+          }
+        }
+      ],
+      "request": {
+        "url": "/v1/responses",
+        "body": {
+          "model": "gpt-5.5",
+          "input": [
+            {
+              "type": "function_call",
+              "call_id": "call_mcp_output_probe",
+              "name": "fixtureprobe_read_probe",
+              "arguments": "{}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_mcp_output_probe",
+              "output": [
+                {
+                  "type": "input_text",
+                  "text": "mcp-output-probe-text"
+                },
+                {
+                  "type": "input_image",
+                  "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
+                  "detail": "auto"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client": "opencode",
+      "client_version": "opencode v2.6.6",
+      "mode": "direct",
+      "fixture_case": "mirror-json",
+      "status": "observed",
+      "client_exit": 0,
+      "fixture_called": true,
+      "scripted_tool_call": true,
+      "fixture_calls": [
+        {
+          "outputSchema": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "marker": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "width",
+              "height",
+              "marker"
+            ]
+          },
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "mcp-output-probe-text"
+              },
+              {
+                "type": "image",
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+              },
+              {
+                "type": "text",
+                "text": "{\"width\": 1, \"height\": 1, \"marker\": \"mcp-output-probe-json\"}"
+              }
+            ],
+            "isError": false,
+            "structuredContent": {
+              "width": 1,
+              "height": 1,
+              "marker": "mcp-output-probe-json"
+            }
+          }
+        }
+      ],
+      "request": {
+        "url": "/v1/responses",
+        "body": {
+          "model": "gpt-5.5",
+          "input": [
+            {
+              "type": "function_call",
+              "call_id": "call_mcp_output_probe",
+              "name": "fixtureprobe_read_probe",
+              "arguments": "{}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_mcp_output_probe",
+              "output": [
+                {
+                  "type": "input_text",
+                  "text": "mcp-output-probe-text"
+                },
+                {
+                  "type": "input_image",
+                  "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
+                  "detail": "auto"
+                },
+                {
+                  "type": "input_text",
+                  "text": "{\"width\": 1, \"height\": 1, \"marker\": \"mcp-output-probe-json\"}"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client": "opencode",
+      "client_version": "opencode v2.6.6",
+      "mode": "direct-plugin",
+      "fixture_case": "mixed",
+      "status": "observed",
+      "client_exit": 0,
+      "fixture_called": true,
+      "scripted_tool_call": true,
+      "fixture_calls": [
+        {
+          "outputSchema": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "marker": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "width",
+              "height",
+              "marker"
+            ]
+          },
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "mcp-output-probe-text"
+              },
+              {
+                "type": "image",
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+              }
+            ],
+            "isError": false,
+            "structuredContent": {
+              "width": 1,
+              "height": 1,
+              "marker": "mcp-output-probe-json"
+            }
+          }
+        }
+      ],
+      "request": {
+        "url": "/v1/responses",
+        "body": {
+          "model": "gpt-5.5",
+          "input": [
+            {
+              "type": "function_call",
+              "call_id": "call_mcp_output_probe",
+              "name": "fixtureprobe_read_probe",
+              "arguments": "{}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_mcp_output_probe",
+              "output": [
+                {
+                  "type": "input_text",
+                  "text": "mcp-output-probe-text"
+                },
+                {
+                  "type": "input_image",
+                  "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
+                  "detail": "auto"
+                },
+                {
+                  "type": "input_text",
+                  "text": "{\"width\":1,\"height\":1,\"marker\":\"mcp-output-probe-json\"}"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client": "opencode",
+      "client_version": "opencode v2.6.6",
+      "mode": "direct-plugin",
+      "fixture_case": "mirror-json",
+      "status": "observed",
+      "client_exit": 0,
+      "fixture_called": true,
+      "scripted_tool_call": true,
+      "fixture_calls": [
+        {
+          "outputSchema": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "marker": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "width",
+              "height",
+              "marker"
+            ]
+          },
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "mcp-output-probe-text"
+              },
+              {
+                "type": "image",
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+              },
+              {
+                "type": "text",
+                "text": "{\"width\": 1, \"height\": 1, \"marker\": \"mcp-output-probe-json\"}"
+              }
+            ],
+            "isError": false,
+            "structuredContent": {
+              "width": 1,
+              "height": 1,
+              "marker": "mcp-output-probe-json"
+            }
+          }
+        }
+      ],
+      "request": {
+        "url": "/v1/responses",
+        "body": {
+          "model": "gpt-5.5",
+          "input": [
+            {
+              "type": "function_call",
+              "call_id": "call_mcp_output_probe",
+              "name": "fixtureprobe_read_probe",
+              "arguments": "{}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_mcp_output_probe",
+              "output": [
+                {
+                  "type": "input_text",
+                  "text": "mcp-output-probe-text"
+                },
+                {
+                  "type": "input_image",
+                  "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
+                  "detail": "auto"
+                },
+                {
+                  "type": "input_text",
+                  "text": "{\"width\": 1, \"height\": 1, \"marker\": \"mcp-output-probe-json\"}"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client": "opencode",
+      "client_version": "opencode v2.6.6",
+      "mode": "code",
+      "fixture_case": "mixed",
+      "status": "observed",
+      "client_exit": 0,
+      "fixture_called": true,
+      "scripted_tool_call": true,
+      "fixture_calls": [
+        {
+          "outputSchema": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "marker": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "width",
+              "height",
+              "marker"
+            ]
+          },
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "mcp-output-probe-text"
+              },
+              {
+                "type": "image",
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+              }
+            ],
+            "isError": false,
+            "structuredContent": {
+              "width": 1,
+              "height": 1,
+              "marker": "mcp-output-probe-json"
+            }
+          }
+        }
+      ],
+      "request": {
+        "url": "/v1/responses",
+        "body": {
+          "model": "gpt-5.5",
+          "input": [
+            {
+              "type": "custom_tool_call",
+              "call_id": "call_mcp_output_probe",
+              "name": "execute",
+              "input": "return await tools.fixtureprobe.read_probe({})"
+            },
+            {
+              "type": "custom_tool_call_output",
+              "call_id": "call_mcp_output_probe",
+              "output": [
+                {
+                  "type": "input_text",
+                  "text": "{\"width\":1,\"height\":1,\"marker\":\"mcp-output-probe-json\"}"
+                },
+                {
+                  "type": "input_image",
+                  "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
+                  "detail": "auto"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client": "opencode",
+      "client_version": "opencode v2.6.6",
+      "mode": "code",
+      "fixture_case": "mirror-json",
+      "status": "observed",
+      "client_exit": 0,
+      "fixture_called": true,
+      "scripted_tool_call": true,
+      "fixture_calls": [
+        {
+          "outputSchema": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "marker": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "width",
+              "height",
+              "marker"
+            ]
+          },
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "mcp-output-probe-text"
+              },
+              {
+                "type": "image",
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+              },
+              {
+                "type": "text",
+                "text": "{\"width\": 1, \"height\": 1, \"marker\": \"mcp-output-probe-json\"}"
+              }
+            ],
+            "isError": false,
+            "structuredContent": {
+              "width": 1,
+              "height": 1,
+              "marker": "mcp-output-probe-json"
+            }
+          }
+        }
+      ],
+      "request": {
+        "url": "/v1/responses",
+        "body": {
+          "model": "gpt-5.5",
+          "input": [
+            {
+              "type": "custom_tool_call",
+              "call_id": "call_mcp_output_probe",
+              "name": "execute",
+              "input": "return await tools.fixtureprobe.read_probe({})"
+            },
+            {
+              "type": "custom_tool_call_output",
+              "call_id": "call_mcp_output_probe",
+              "output": [
+                {
+                  "type": "input_text",
+                  "text": "{\"width\":1,\"height\":1,\"marker\":\"mcp-output-probe-json\"}"
+                },
+                {
+                  "type": "input_image",
+                  "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
+                  "detail": "auto"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client": "opencode",
+      "client_version": "opencode v2.6.6",
+      "mode": "code-plugin",
+      "fixture_case": "mixed",
+      "status": "observed",
+      "client_exit": 0,
+      "fixture_called": true,
+      "scripted_tool_call": true,
+      "fixture_calls": [
+        {
+          "outputSchema": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "marker": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "width",
+              "height",
+              "marker"
+            ]
+          },
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "mcp-output-probe-text"
+              },
+              {
+                "type": "image",
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+              }
+            ],
+            "isError": false,
+            "structuredContent": {
+              "width": 1,
+              "height": 1,
+              "marker": "mcp-output-probe-json"
+            }
+          }
+        }
+      ],
+      "request": {
+        "url": "/v1/responses",
+        "body": {
+          "model": "gpt-5.5",
+          "input": [
+            {
+              "type": "custom_tool_call",
+              "call_id": "call_mcp_output_probe",
+              "name": "execute",
+              "input": "return await tools.fixtureprobe.read_probe({})"
+            },
+            {
+              "type": "custom_tool_call_output",
+              "call_id": "call_mcp_output_probe",
+              "output": [
+                {
+                  "type": "input_text",
+                  "text": "mcp-output-probe-text"
+                },
+                {
+                  "type": "input_text",
+                  "text": "{\"width\":1,\"height\":1,\"marker\":\"mcp-output-probe-json\"}"
+                },
+                {
+                  "type": "input_image",
+                  "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
+                  "detail": "auto"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client": "opencode",
+      "client_version": "opencode v2.6.6",
+      "mode": "code-plugin",
+      "fixture_case": "mirror-json",
+      "status": "observed",
+      "client_exit": 0,
+      "fixture_called": true,
+      "scripted_tool_call": true,
+      "fixture_calls": [
+        {
+          "outputSchema": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "marker": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "width",
+              "height",
+              "marker"
+            ]
+          },
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "mcp-output-probe-text"
+              },
+              {
+                "type": "image",
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+              },
+              {
+                "type": "text",
+                "text": "{\"width\": 1, \"height\": 1, \"marker\": \"mcp-output-probe-json\"}"
+              }
+            ],
+            "isError": false,
+            "structuredContent": {
+              "width": 1,
+              "height": 1,
+              "marker": "mcp-output-probe-json"
+            }
+          }
+        }
+      ],
+      "request": {
+        "url": "/v1/responses",
+        "body": {
+          "model": "gpt-5.5",
+          "input": [
+            {
+              "type": "custom_tool_call",
+              "call_id": "call_mcp_output_probe",
+              "name": "execute",
+              "input": "return await tools.fixtureprobe.read_probe({})"
+            },
+            {
+              "type": "custom_tool_call_output",
+              "call_id": "call_mcp_output_probe",
+              "output": [
+                {
+                  "type": "input_text",
+                  "text": "mcp-output-probe-text"
+                },
+                {
+                  "type": "input_text",
+                  "text": "{\"width\":1,\"height\":1,\"marker\":\"mcp-output-probe-json\"}"
+                },
+                {
+                  "type": "input_image",
+                  "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
+                  "detail": "auto"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client": "codex",
+      "client_version": "codex-cli 0.180.0-alpha.13",
+      "mode": "preview-direct",
+      "fixture_case": "mixed",
+      "status": "observed",
+      "client_exit": 0,
+      "fixture_called": true,
+      "scripted_tool_call": true,
+      "fixture_calls": [
+        {
+          "outputSchema": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "marker": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "width",
+              "height",
+              "marker"
+            ]
+          },
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "mcp-output-probe-text"
+              },
+              {
+                "type": "image",
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+              }
+            ],
+            "isError": false,
+            "structuredContent": {
+              "width": 1,
+              "height": 1,
+              "marker": "mcp-output-probe-json"
+            }
+          }
+        }
+      ],
+      "request": {
+        "url": "/v1/responses",
+        "body": {
+          "model": "gpt-5.5",
+          "input": [
+            {
+              "type": "function_call",
+              "call_id": "call_mcp_output_probe",
+              "name": "read_probe",
+              "namespace": "mcp__fixtureprobe",
+              "arguments": "{}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_mcp_output_probe",
+              "output": "Wall time: 0.0004 seconds\nOutput:\n{\"width\":1,\"height\":1,\"marker\":\"mcp-output-probe-json\"}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client": "codex",
+      "client_version": "codex-cli 0.180.0-alpha.13",
+      "mode": "preview-direct",
+      "fixture_case": "mirror-json",
+      "status": "observed",
+      "client_exit": 0,
+      "fixture_called": true,
+      "scripted_tool_call": true,
+      "fixture_calls": [
+        {
+          "outputSchema": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "marker": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "width",
+              "height",
+              "marker"
+            ]
+          },
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "mcp-output-probe-text"
+              },
+              {
+                "type": "image",
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+              },
+              {
+                "type": "text",
+                "text": "{\"width\": 1, \"height\": 1, \"marker\": \"mcp-output-probe-json\"}"
+              }
+            ],
+            "isError": false,
+            "structuredContent": {
+              "width": 1,
+              "height": 1,
+              "marker": "mcp-output-probe-json"
+            }
+          }
+        }
+      ],
+      "request": {
+        "url": "/v1/responses",
+        "body": {
+          "model": "gpt-5.5",
+          "input": [
+            {
+              "type": "function_call",
+              "call_id": "call_mcp_output_probe",
+              "name": "read_probe",
+              "namespace": "mcp__fixtureprobe",
+              "arguments": "{}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_mcp_output_probe",
+              "output": "Wall time: 0.0004 seconds\nOutput:\n{\"width\":1,\"height\":1,\"marker\":\"mcp-output-probe-json\"}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client": "codex",
+      "client_version": "codex-cli 0.180.0-alpha.13",
+      "mode": "mixed-output",
+      "fixture_case": "mixed",
+      "status": "observed",
+      "client_exit": 0,
+      "fixture_called": true,
+      "scripted_tool_call": true,
+      "fixture_calls": [
+        {
+          "outputSchema": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "marker": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "width",
+              "height",
+              "marker"
+            ]
+          },
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "mcp-output-probe-text"
+              },
+              {
+                "type": "image",
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+              }
+            ],
+            "isError": false,
+            "structuredContent": {
+              "width": 1,
+              "height": 1,
+              "marker": "mcp-output-probe-json"
+            }
+          }
+        }
+      ],
+      "request": {
+        "url": "/v1/responses",
+        "body": {
+          "model": "gpt-5.5",
+          "input": [
+            {
+              "type": "function_call",
+              "call_id": "call_mcp_output_probe",
+              "name": "read_probe",
+              "namespace": "mcp__fixtureprobe",
+              "arguments": "{}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_mcp_output_probe",
+              "output": [
+                {
+                  "type": "input_text",
+                  "text": "Wall time: 0.0004 seconds\nOutput:"
+                },
+                {
+                  "type": "input_text",
+                  "text": "{\"width\":1,\"height\":1,\"marker\":\"mcp-output-probe-json\"}"
+                },
+                {
+                  "type": "input_text",
+                  "text": "mcp-output-probe-text"
+                },
+                {
+                  "type": "input_image",
+                  "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
+                  "detail": "original"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client": "codex",
+      "client_version": "codex-cli 0.180.0-alpha.13",
+      "mode": "mixed-output",
+      "fixture_case": "mirror-json",
+      "status": "observed",
+      "client_exit": 0,
+      "fixture_called": true,
+      "scripted_tool_call": true,
+      "fixture_calls": [
+        {
+          "outputSchema": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "marker": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "width",
+              "height",
+              "marker"
+            ]
+          },
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "mcp-output-probe-text"
+              },
+              {
+                "type": "image",
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+              },
+              {
+                "type": "text",
+                "text": "{\"width\": 1, \"height\": 1, \"marker\": \"mcp-output-probe-json\"}"
+              }
+            ],
+            "isError": false,
+            "structuredContent": {
+              "width": 1,
+              "height": 1,
+              "marker": "mcp-output-probe-json"
+            }
+          }
+        }
+      ],
+      "request": {
+        "url": "/v1/responses",
+        "body": {
+          "model": "gpt-5.5",
+          "input": [
+            {
+              "type": "function_call",
+              "call_id": "call_mcp_output_probe",
+              "name": "read_probe",
+              "namespace": "mcp__fixtureprobe",
+              "arguments": "{}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_mcp_output_probe",
+              "output": [
+                {
+                  "type": "input_text",
+                  "text": "Wall time: 0.0004 seconds\nOutput:"
+                },
+                {
+                  "type": "input_text",
+                  "text": "{\"width\":1,\"height\":1,\"marker\":\"mcp-output-probe-json\"}"
+                },
+                {
+                  "type": "input_text",
+                  "text": "mcp-output-probe-text"
+                },
+                {
+                  "type": "input_image",
+                  "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
+                  "detail": "original"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

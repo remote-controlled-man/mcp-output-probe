@@ -43,6 +43,7 @@ the previous call. Trials run sequentially.
 | [live.py](mcp_output_probe/live.py) | Launch clients and script HTTP/SSE exchanges | Select a route, match the call ID and collect local evidence. Never execute arbitrary user-supplied JavaScript. |
 | [responses_payload.py](mcp_output_probe/responses_payload.py) | Inspect captured requests offline | Pure transformations on parsed JSON. No subprocesses, sockets or filesystem access. |
 | [cli.py](mcp_output_probe/cli.py) | Parse commands, enumerate trials and format results | Emit one JSON line per observation or trial. Keep unavailable cases visible. |
+| [OpenCode plugin](mcp_output_probe/opencode_plugin/index.js) | Adapt two explicitly selected fixture routes | Preserve the typed return value. Recover the caption from the same call's metadata. |
 | [verify.py](examples/verify.py) | Test the specific published claims | A separate reference table and exact payload checks. No imports from the probe. |
 
 ## Execution paths
@@ -63,6 +64,23 @@ saved request files. Each client gets a 90-second timeout.
   requires an advertised custom `execute` tool. Its only program returns
   `await tools.fixtureprobe.read_probe({})`. The outer call is a
   `custom_tool_call`, while both direct paths use `function_call`.
+
+### Schema-bearing trials
+
+The [second study](examples/typed.md) uses only `mixed` and `mirror-json`.
+The fixture records the schema it advertised at `tools/list` and appends
+one receipt with the actual result for each `tools/call`. The `typed`
+ledger retains those receipts. The verifier requires exactly one per
+trial and compares both sides of the exchange to independent expectations.
+
+Codex Code Mode requests the advertised `exec` tool and emits the original
+values separately. The preview control and treatment use a separate
+executable. Only the treatment enables mixed direct output. OpenCode
+loads the local plugin only for the two modes ending in `-plugin`.
+The plugin has no cross-call cache. When the nested call finishes, its
+caption travels with that call's metadata. The outer hook reads only
+the matching single call in the fixed program. Neither client needs a
+second MCP call. The provider records the request before responding.
 
 ## Observation and verification
 

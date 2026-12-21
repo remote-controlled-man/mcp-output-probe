@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "mcp-output-probe"
-version = "0.1.0"
+version = "0.2.0"
 description = "Check which parts of an MCP tool result reach a model request"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -25,6 +25,7 @@ mcp-output-probe = "mcp_output_probe.cli:main"
 [project.urls]
 Repository = "https://github.com/remote-controlled-man/mcp-output-probe"
 Report = "https://github.com/remote-controlled-man/mcp-output-probe/blob/main/examples/compatibility.md"
+"Typed results" = "https://github.com/remote-controlled-man/mcp-output-probe/blob/main/examples/typed.md"
 Issues = "https://github.com/remote-controlled-man/mcp-output-probe/issues"
 
 [tool.uv.build-backend]

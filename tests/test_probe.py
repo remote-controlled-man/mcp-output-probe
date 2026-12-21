@@ -73,6 +73,56 @@ class InstalledCLI(unittest.TestCase):
 
 
 class StudyVerification(unittest.TestCase):
+    def test_stable_typed_evidence_requires_an_explicit_scope(self):
+        command = [sys.executable, "-I", str(ROOT / "examples" / "verify.py"), "--typed"]
+        data = json.loads((ROOT / "examples" / "typed.json").read_text(encoding="utf-8"))
+        data["interactions"] = [r for r in data["interactions"] if "alpha" not in r["client_version"]]
+        with tempfile.TemporaryDirectory() as workspace:
+            stable = Path(workspace) / "stable.json"
+            stable.write_text(json.dumps(data), encoding="utf-8")
+            result = subprocess.run([*command, str(stable)], capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 1)
+            result = subprocess.run([*command, "--stable-only", str(stable)], capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("12/12", result.stdout)
+
+    def test_typed_study_checks_both_sides_of_each_single_call(self):
+        command = [sys.executable, "-I", str(ROOT / "examples" / "verify.py"), "--typed"]
+        result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("16/16", result.stdout)
+        example = ROOT / "examples" / "typed.json"
+        for change in ("schema", "value", "repeat", "caption", "image", "script", "version", "key", "case"):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as workspace:
+                data = json.loads(example.read_text(encoding="utf-8"))
+                row = next(r for r in data["interactions"] if r["client"] == "codex" and r["mode"] == "code")
+                receipt, = row["fixture_calls"]
+                call, reply = row["request"]["body"]["input"]
+                if change == "schema":
+                    receipt["outputSchema"]["required"].remove("width")
+                elif change == "value":
+                    receipt["result"]["structuredContent"]["width"] = True
+                elif change == "repeat":
+                    row["fixture_calls"].append(receipt)
+                elif change == "caption":
+                    reply["output"][1]["text"] = ""
+                elif change == "image":
+                    reply["output"].append(reply["output"][2])
+                elif change == "script":
+                    call["input"] = "text('mcp-output-probe-text')"
+                elif change == "version":
+                    row["client_version"] = "codex-cli 0.180.0-alpha.13"
+                elif change == "key":
+                    block = reply["output"][-1]
+                    block["text"] = '{"width":9,' + block["text"][1:]
+                else:
+                    data["interactions"].pop()
+                altered = Path(workspace) / "typed.json"
+                altered.write_text(json.dumps(data), encoding="utf-8")
+                result = subprocess.run([*command, str(altered)], capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn("FAIL", result.stderr)
+
     def test_verifier_identifies_failed_trial_metadata(self):
         example = ROOT / "examples" / "compatibility.json"
         command = [sys.executable, "-I", str(ROOT / "examples" / "verify.py")]
@@ -116,6 +166,56 @@ class StudyVerification(unittest.TestCase):
 
 
 class StdioFixture(unittest.TestCase):
+    def test_fixture_does_not_report_success_if_the_call_cannot_be_recorded(self):
+        with tempfile.TemporaryDirectory() as workspace:
+            root = Path(workspace)
+            _, env = child_launch("opencode", "opencode", root, "http://127.0.0.1:1/v1", "mixed")
+            command = json.loads(env["OPENCODE_CONFIG_CONTENT"])["mcp"]["servers"]["fixtureprobe"]["command"]
+            (root / FIXTURE_RECEIPT).mkdir()
+            request = {"id": 1, "method": "tools/call", "params": {"name": "read_probe", "arguments": {}}}
+            run = subprocess.run(command, input=json.dumps(request) + "\n", capture_output=True, text=True, timeout=10)
+            self.assertNotIn('"result"', run.stdout)
+            self.assertIn("Could not record fixture invocation", run.stderr)
+            self.assertNotEqual(run.returncode, 0)
+
+    def test_typed_routes_opt_in_only_to_the_requested_client_intervention(self):
+        for mode in ("direct", "code", "mixed-output"):
+            with tempfile.TemporaryDirectory() as workspace:
+                args, _ = child_launch("codex", "codex", Path(workspace), "http://127.0.0.1:1/v1",
+                                       "mirror-json", mode=mode)
+                enabled = [args[i + 1] for i, arg in enumerate(args) if arg == "--enable"]
+                expected = {"direct": [], "code": ["code_mode"], "mixed-output": ["mcp_direct_call_mixed_output"]}
+                self.assertEqual(enabled, expected[mode])
+        for mode in ("direct", "code", "direct-plugin", "code-plugin"):
+            with tempfile.TemporaryDirectory() as workspace:
+                _, env = child_launch("opencode", "opencode", Path(workspace), "http://127.0.0.1:1/v1",
+                                      "mirror-json", mode=mode)
+                config = json.loads(env["OPENCODE_CONFIG_CONTENT"])
+                server = config["mcp"]["servers"]["fixtureprobe"]
+                self.assertIs(server.get("codemode"), False if mode.startswith("direct") else None)
+                self.assertEqual("execute" in [p["action"] for p in config["permissions"]], mode.startswith("direct"))
+                if mode.endswith("-plugin"):
+                    plugin, = config["plugins"]
+                    self.assertTrue((Path(plugin) / "index.js").is_file())
+                else:
+                    self.assertNotIn("plugins", config)
+
+    def test_receipt_captures_the_listed_schema_and_each_actual_result(self):
+        with tempfile.TemporaryDirectory() as workspace:
+            root = Path(workspace)
+            _, env = child_launch("opencode", "opencode", root, "http://127.0.0.1:1/v1", "mixed")
+            command = json.loads(env["OPENCODE_CONFIG_CONTENT"])["mcp"]["servers"]["fixtureprobe"]["command"]
+            messages = [{"id": 1, "method": "tools/list"}] + [
+                {"id": i, "method": "tools/call", "params": {"name": "read_probe", "arguments": {}}}
+                for i in (2, 3)]
+            run = subprocess.run(command, input="".join(json.dumps(m) + "\n" for m in messages),
+                                 capture_output=True, text=True, check=True, timeout=10)
+            tools, first, second = [json.loads(line)["result"] for line in run.stdout.splitlines()]
+            receipts = (root / FIXTURE_RECEIPT).read_text(encoding="utf-8").splitlines()
+            self.assertEqual([json.loads(line) for line in receipts], [
+                {"outputSchema": tools["tools"][0]["outputSchema"], "result": result}
+                for result in (first, second)])
+
     def test_code_mode_uses_opencode_defaults_for_mcp_and_execute(self):
         with tempfile.TemporaryDirectory() as workspace:
             _, env = child_launch("opencode", "opencode", Path(workspace),
@@ -174,6 +274,30 @@ class StdioFixture(unittest.TestCase):
 
 
 class Comparison(unittest.TestCase):
+    @unittest.skipIf(sys.platform == "win32", "live CLI trials use POSIX processes")
+    def test_version_survives_a_slow_first_launch(self):
+        with tempfile.TemporaryDirectory() as workspace:
+            cli_path = Path(workspace) / "codex"
+            cli_path.write_text('#!/bin/sh\nsleep 5.3\necho "codex-cli 0.179.0"\n', encoding="utf-8")
+            cli_path.chmod(0o700)
+            self.assertEqual(cli.client_version(str(cli_path)), "codex-cli 0.179.0")
+
+    def test_typed_matrix_keeps_stable_and_preview_controls_separate(self):
+        for preview in (False, True):
+            stdout = io.StringIO()
+            options = ["--preview-codex", "/tmp/preview/codex"] if preview else []
+            with redirect_stdout(stdout), patch.object(cli.shutil, "which", return_value=None):
+                status = cli.main(["typed", *options])
+            self.assertEqual(status, 2)
+            rows = [json.loads(line) for line in stdout.getvalue().splitlines()]
+            routes = [("codex", "direct"), ("codex", "code"), ("opencode", "direct"),
+                      ("opencode", "direct-plugin"), ("opencode", "code"), ("opencode", "code-plugin")]
+            if preview:
+                routes.extend([("codex", "preview-direct"), ("codex", "mixed-output")])
+            self.assertEqual([(r["client"], r["mode"], r["fixture_case"]) for r in rows],
+                             [(client, mode, case) for client, mode in routes for case in ("mixed", "mirror-json")])
+            self.assertTrue(all(r["status"] == "blocked" for r in rows))
+
     def test_both_opencode_modes_keep_separate_rows_even_when_blocked(self):
         stdout = io.StringIO()
         with redirect_stdout(stdout), patch.object(cli.shutil, "which", return_value=None):

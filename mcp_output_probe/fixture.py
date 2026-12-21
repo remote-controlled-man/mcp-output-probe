@@ -44,6 +44,7 @@ def serve_fixture(case, call_receipt=None):
         tool["outputSchema"] = schema
     if case in ("mirror-json", "text-json"):
         result["content"].append({"type": "text", "text": json.dumps(STRUCTURED)})
+    listed_schema = None
     for raw in sys.stdin:
         request = json.loads(raw)
         if "id" not in request:
@@ -56,13 +57,15 @@ def serve_fixture(case, call_receipt=None):
                                "serverInfo": {"name": SERVER, "version": "0.1.0"}}
         elif method == "tools/list":
             reply["result"] = {"tools": [tool]}
+            listed_schema = tool.get("outputSchema")
         elif method == "tools/call" and request["params"]["name"] == TOOL:
             reply["result"] = result
             if call_receipt is not None:
                 try:
-                    call_receipt.touch()
+                    with call_receipt.open("a", encoding="utf-8") as log:
+                        print(json.dumps({"outputSchema": listed_schema, "result": result}), file=log)
                 except OSError as error:
-                    print(f"Could not record fixture invocation: {error.strerror}", file=sys.stderr)
+                    raise SystemExit(f"Could not record fixture invocation: {error.strerror}") from error
         elif method == "ping":
             reply["result"] = {}
         else:

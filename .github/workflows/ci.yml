@@ -36,3 +36,4 @@ jobs:
           mcp-output-probe self-test
           mcp-output-probe inspect examples/responses.json --fixture
           python -I examples/verify.py
+          python -I examples/verify.py --typed

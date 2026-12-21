@@ -18,6 +18,7 @@ python -m unittest discover -s tests -v
 mcp-output-probe self-test
 mcp-output-probe inspect examples/responses.json --fixture
 python -I examples/verify.py
+python -I examples/verify.py --typed
 ```
 
 Reinstall after editing. The CLI tests run the installed module outside
@@ -27,7 +28,9 @@ Ubuntu and macOS with Python 3.11 and 3.14.
 ## Reproduce or challenge a result
 
 From the repository root, run `sh examples/reproduce.sh` for the published
-versions. It installs both clients locally and writes raw data under
+baseline versions. Use `sh examples/reproduce.sh typed` for the
+[schema-preserving comparison](examples/typed.md). Each invocation
+installs the clients locally and writes raw data under
 `captures/`. It needs npm access and loopback permission. To test another
 version already on `PATH`, use a new directory for each comparison.
 
@@ -50,6 +53,8 @@ unavailable trial as blocked or inconclusive. Do not count it as loss.
 - For each matched pair keep the call type, call ID, tool name, namespace
   if present, arguments or program and the result payload. Retain the
   model label, version, mode, case, receipt flags and exit status.
+  For the typed study, keep the synthetic schema and returned result
+  from the same trial. A second receipt invalidates the single-call claim.
 - Remove unrelated input, generated IDs, paths, headers, instructions and
   tool catalogs. Normalize the endpoint URL. Inspect the reduced data by
   hand before sharing. The bundled [example](examples/compatibility.json)

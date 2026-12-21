@@ -60,24 +60,43 @@ def listener_blocker():
     return None
 
 
-def trial_reports(selected, cases, capture_dir, opencode_mode):
-    clients = ("codex", "opencode") if selected == "both" else (selected,)
-    binaries = {client: shutil.which(client) for client in clients}
-    blocker = listener_blocker() if any(binaries.values()) else None
-    if blocker is None and capture_dir is not None and any(binaries.values()):
+def trial_groups(args):
+    if args.command == "typed":
+        yield "codex", shutil.which("codex"), ("direct", "code")
+        yield "opencode", shutil.which("opencode"), ("direct", "direct-plugin", "code", "code-plugin")
+        if args.preview_codex:
+            preview = str(args.preview_codex.resolve())
+            yield "codex", shutil.which(preview), ("preview-direct", "mixed-output")
+        return
+    if args.client in ("codex", "both"):
+        yield "codex", shutil.which("codex"), ("direct",)
+    if args.client in ("opencode", "both"):
+        modes = ("direct", "code") if args.opencode_mode == "both" else (args.opencode_mode,)
+        yield "opencode", shutil.which("opencode"), modes
+
+
+def trial_reports(args):
+    if args.command == "typed":
+        cases = ("mixed", "mirror-json")
+    else:
+        cases = ("mixed", *CASE_FLAGS.values()) if args.command == "compare" else (args.case,)
+    groups = list(trial_groups(args))
+    available = any(binary for _, binary, _ in groups)
+    blocker = listener_blocker() if available else None
+    capture_dir = args.capture_dir
+    if blocker is None and capture_dir is not None and available:
         capture_dir.mkdir(parents=True, exist_ok=True)
-    for client in clients:
-        binary = binaries[client]
+    for client, binary, modes in groups:
         reason = "executable not installed" if binary is None else blocker
         version = None if reason else client_version(binary)
-        selected_mode = opencode_mode if client == "opencode" else "direct"
-        modes = ("direct", "code") if selected_mode == "both" else (selected_mode,)
         for mode, case in product(modes, cases):
             if reason:
                 report = {"client": client, "fixture_case": case, "status": "blocked", "reason": reason}
             else:
                 report = run_client(client, binary, case, capture_dir, mode=mode)
                 report["client_version"] = version
+                if args.command != "typed":
+                    report.pop("fixture_calls", None)
             yield {**report, "mode": mode}
 
 
@@ -102,10 +121,8 @@ def print_comparison(reports):
 
 
 def probe_clients(args):
-    comparing = args.command == "compare"
-    cases = ("mixed", *CASE_FLAGS.values()) if comparing else (args.case,)
-    reports = trial_reports(args.client, cases, args.capture_dir, args.opencode_mode)
-    if comparing and args.format == "table":
+    reports = trial_reports(args)
+    if args.command == "compare" and args.format == "table":
         rows = list(reports)
         print_comparison(rows)
         return 0 if all(report["status"] == "observed" for report in rows) else 2
@@ -153,6 +170,9 @@ def argument_parser():
         command.add_argument("--opencode-mode", choices=("direct", "code", "both"), default="direct",
                              help="OpenCode route. 'code' uses the client's default Code Mode via execute")
 
+    typed = commands.add_parser("typed", help="Compare schema-bearing results with and without client support (JSONL)")
+    typed.add_argument("--capture-dir", type=Path, default=Path("captures"), help="Save matched request JSON here")
+    typed.add_argument("--preview-codex", type=Path, help="Also test this Codex executable with mixed output off and on")
     commands.add_parser("self-test", help="Run the socket-free smoke checks")
     return parser
 
@@ -176,8 +196,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.command == "inspect":
         return inspect_files(args)
-    if args.command in ("probe", "compare"):
-        if args.client == "codex" and args.opencode_mode != "direct":
+    if args.command in ("probe", "compare", "typed"):
+        if args.command != "typed" and args.client == "codex" and args.opencode_mode != "direct":
             parser.error("--opencode-mode requires OpenCode")
         return probe_clients(args)
     if args.command == "self-test":
